@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Phân Loại & Dinh Dưỡng Rau Củ Quả</title>
+    <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* GIỮ NGUYÊN CSS GIAO DIỆN CŨ */
+        :root { --primary: #27ae60; --accent: #e67e22; --text: #2c3e50; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; padding: 20px; min-height: 100vh; display: flex; flex-direction: column; align-items: center; background-color: #f0f2f5; color: var(--text); }
+        .liquid-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; background: #f8f9fa; overflow: hidden; }
+        .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.7; animation: float 10s infinite alternate; }
+        .blob-1 { width: 400px; height: 400px; background: #2ecc71; top: -10%; left: -10%; }
+        .blob-2 { width: 350px; height: 350px; background: #3498db; bottom: -10%; right: -10%; animation-delay: -2s; }
+        .blob-3 { width: 300px; height: 300px; background: #f1c40f; bottom: 20%; left: 20%; animation-delay: -5s; }
+        @keyframes float { 0% { transform: translate(0,0); } 100% { transform: translate(30px, 50px); } }
+
+        h1 { font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; text-align: center; }
+        p.subtitle { margin-bottom: 30px; font-style: italic; color: #555; }
+
+        .container { display: grid; grid-template-columns: 1fr 1.5fr; gap: 25px; width: 100%; max-width: 1200px; z-index: 10; }
+        @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+
+        .glass-box { background: rgba(255, 255, 255, 0.65); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 20px; padding: 25px; box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1); }
+        h3 { margin-top: 0; border-bottom: 2px solid rgba(0,0,0,0.05); padding-bottom: 10px; }
+
+        #webcam-container { width: 100%; height: 350px; background: #000; border-radius: 15px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 15px; }
+        canvas { width: 100%; height: 100%; object-fit: cover; }
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; color: white; background: linear-gradient(90deg, #27ae60, #2ecc71); margin-top:5px; transition:0.3s;}
+        .btn:hover { transform: scale(1.02); }
+        .btn-pause { background: linear-gradient(90deg, #f39c12, #e67e22); display: none; }
+
+        #ai-result { text-align: center; font-size: 1.6rem; font-weight: bold; color: #c0392b; margin-top: 10px; }
+        .note-box { background: #fff3cd; color: #856404; padding: 15px; border-radius: 10px; font-size: 1rem; border-left: 5px solid #ffc107; margin-top: 15px; display: none; text-align: left; }
+        .summary-box { background: rgba(255,255,255,0.6); padding: 10px; border-radius: 8px; text-align: left; font-size: 0.9rem; margin-top: 10px; color: #333; display: none; }
+
+        .tdee-panel { background: rgba(255, 255, 255, 0.5); padding: 15px; border-radius: 12px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.6); }
+        .input-row { display: flex; gap: 10px; margin-bottom: 10px; }
+        input, select { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #ccc; background: rgba(255,255,255,0.8); outline: none; }
+        #tdee-msg { text-align: center; font-weight: bold; color: var(--primary); margin-top: 8px; font-size: 0.95rem; }
+
+        /* --- CSS MỚI CHO THANH PHẦN TRĂM (Visual Bar) --- */
+        .scroll-table { max-height: 350px; overflow-y: auto; border-radius: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; background: rgba(255,255,255,0.4); }
+        th { background: rgba(39, 174, 96, 0.9); color: white; padding: 10px; text-align: left; position: sticky; top: 0; backdrop-filter: blur(5px); }
+        td { padding: 10px 8px; border-bottom: 1px solid rgba(0,0,0,0.05); vertical-align: middle; }
+        
+        .bar-container { 
+            width: 100%; height: 8px; background: #e0e0e0; 
+            border-radius: 4px; margin-top: 5px; overflow: hidden; 
+        }
+        .bar-fill { 
+            height: 100%; border-radius: 4px; 
+            transition: width 0.5s ease-in-out; 
+        }
+        .percent-text { font-size: 0.8em; font-weight: bold; color: #555; }
+
+        .ranking-area { margin-top: 20px; padding-top: 10px; border-top: 1px dashed #ccc; }
+        footer { margin-top: 30px; padding: 10px 20px; background: rgba(255,255,255,0.5); border-radius: 50px; font-size: 0.85rem; color: #666; z-index: 10; }
+    </style>
+</head>
+<body>
+
+    <div class="liquid-bg"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+
+    <h1>Tra Cứu & Phân Loại Rau Củ Quả</h1>
+    <p class="subtitle">Dự án KHKT - Trần Đình Trí Nguyên - 12C8</p>
+
+    <div class="container">
+        <div class="glass-box">
+            <h3>📸 Camera Nhận Diện</h3>
+            <div id="webcam-container"><div style="color:white; font-style:italic;">Camera chưa bật</div></div>
+            
+            <div id="cam-result-area" style="display:none;">
+                <div id="ai-result">---</div>
+                <div id="ai-stage"></div> 
+                <div id="ai-note" class="note-box"></div>
+                <div id="ai-nutrition-summary" class="summary-box"></div>
+            </div>
+
+            <button id="btn-start" class="btn" onclick="initCamera()">Bắt đầu Camera</button>
+            <button id="btn-pause" class="btn btn-pause" onclick="toggleCamera()">Tạm Dừng</button>
+            <div id="status-msg" style="text-align:center; margin-top:10px; font-size:0.9rem; color:#555;"></div>
+        </div>
+
+        <div class="glass-box">
+            <div class="tdee-panel">
+                <div style="margin-bottom:8px; font-weight:600; color:#444;">⚙️ Cá nhân hóa (Tính % Vitamin theo bạn):</div>
+                <div class="input-row">
+                    <select id="gender"><option value="male">Nam</option><option value="female">Nữ</option></select>
+                    <input type="number" id="age" placeholder="Tuổi">
+                    <input type="number" id="height" placeholder="Cao (cm)">
+                    <input type="number" id="weight" placeholder="Nặng (kg)">
+                </div>
+                <button class="btn" style="padding:8px; font-size:0.9rem; background:#3498db;" onclick="calculatePersonalizedNeeds()">Tính nhu cầu chuẩn y tế</button>
+                <div id="tdee-msg" style="text-align:center; margin-top:5px; font-weight:bold; color:#2ecc71;">Đang dùng mức chuẩn chung</div>
+            </div>
+
+            <h3>🔍 Tra Cứu Dinh Dưỡng Chi Tiết</h3>
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <input type="text" id="searchIn" placeholder="Tìm tên quả..." list="dbList" onchange="doSearch()" style="margin:0;">
+                <datalist id="dbList"></datalist>
+            </div>
+            
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:15px;">
+                <label>Lượng ăn:</label>
+                <input type="range" id="wRange" min="10" max="500" value="100" step="10" oninput="updateWeight()" style="margin:0; flex:1;">
+                <span style="font-weight:bold; color:var(--accent); width:50px;"><span id="wVal">100</span>g</span>
+            </div>
+
+            <div id="resPanel" style="display:none;">
+                <h2 id="resName" style="color:var(--primary); margin:0 0 10px 0; text-align:center;"></h2>
+                <div class="scroll-table">
+                    <table id="nutriTable"></table>
+                </div>
+            </div>
+
+            <div class="ranking-area">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3 style="border:none; margin:0;">🏆 Top Dinh Dưỡng</h3>
+                    <select id="sortSelect" onchange="updateRanking()" style="width:120px; padding:5px; margin:0;"></select>
+                </div>
+                <div id="rankPanel" class="scroll-table" style="height: 180px; background: rgba(255,255,255,0.3);"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer>© 2025 Dự án KHKT - Trần Đình Trí Nguyên 12C8</footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <script src="nutritionDB.js"></script>
+    <script src="data.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
